@@ -1,0 +1,35 @@
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  background: #fbfcfc;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  color: #182126;
+  background:
+    linear-gradient(180deg, rgba(23, 107, 99, 0.08), transparent 360px),
+    #fbfcfc;
+}
+
+a {
+  color: inherit;
+}
+
+.mapboxgl-control-container,
+.maplibregl-control-container {
+  display: none;
+}
