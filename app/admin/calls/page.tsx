@@ -1,6 +1,8 @@
 import { RefreshCcw } from "lucide-react";
 import { listCallAuditRows } from "@/adapters/db";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminCallsPage() {
   const calls = await listCallAuditRows(100);
 
