@@ -81,7 +81,6 @@ export default async function ClinicPage({
                       <p className="font-semibold text-ink">{doctor.name}</p>
                       <p className="text-sm text-muted">{doctor.specialty} · CPSO {doctor.cpsoNumber}</p>
                     </div>
-                    <StatusBadge status={doctor.acceptingNewPatients ? "accepting" : clinic.acceptingStatus} />
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {doctor.languages.map((language) => (

@@ -1,7 +1,8 @@
 export type Status = "accepting" | "waitlist" | "not_accepting";
 export type ClassifiedStatus = Status | "no_answer";
 export type StatusSource = "ai_call" | "user_report" | "self_reported";
-export type ScriptArm = "named" | "control";
+export type ScriptArm = "named_full" | "named_soft";
+export type CallOutcome = "pending" | "answered_classified" | "no_answer" | "ivr_dead_end" | "failed";
 
 export type DayKey = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
@@ -32,6 +33,8 @@ export type Clinic = {
   acceptingStatus: Status;
   statusUpdatedAt: string;
   statusSource: StatusSource;
+  lastCallAttemptAt?: string | null;
+  consecutiveNoAnswers: number;
   hours: Hours;
   pageViews: number;
   callClicks: number;
@@ -46,12 +49,15 @@ export type ClinicWithDoctors = Clinic & {
 export type CallLog = {
   id: string;
   clinicId: string;
+  providerCallId?: string | null;
   calledAt: string;
-  outcome: "pending" | "completed" | "answered_classified" | "no_answer" | "failed" | "webhook";
+  outcome: CallOutcome;
   rawTranscript?: string;
   classifiedStatus?: ClassifiedStatus;
   voicemail: boolean;
   scriptArm?: ScriptArm;
+  ivrEncountered: boolean;
+  recordingUrl?: string | null;
 };
 
 export type UserReport = {

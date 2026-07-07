@@ -13,6 +13,8 @@ create table if not exists clinics (
   accepting_status text check (accepting_status in ('accepting', 'waitlist', 'not_accepting')),
   status_updated_at timestamptz,
   status_source text check (status_source in ('ai_call', 'user_report', 'self_reported')),
+  last_call_attempt_at timestamptz,
+  consecutive_no_answers integer default 0,
   hours jsonb,
   page_views integer default 0,
   call_clicks integer default 0,
@@ -33,12 +35,15 @@ create table if not exists doctors (
 create table if not exists call_logs (
   id uuid primary key default gen_random_uuid(),
   clinic_id uuid references clinics(id) on delete cascade,
+  provider_call_id text unique,
   called_at timestamptz default now(),
   outcome text,
   raw_transcript text,
   classified_status text,
   voicemail boolean default false,
-  script_arm text
+  script_arm text,
+  ivr_encountered boolean default false,
+  recording_url text
 );
 
 create table if not exists user_reports (
@@ -81,4 +86,9 @@ drop policy if exists "public insert reports" on user_reports;
 
 create policy "public read clinics" on clinics for select using (true);
 create policy "public read doctors" on doctors for select using (true);
-create policy "public insert reports" on user_reports for insert with check (true);
+
+grant select on clinics to anon;
+grant select on doctors to anon;
+grant select, update on clinics to service_role;
+grant select, insert, update on call_logs to service_role;
+grant select, insert on user_reports to service_role;

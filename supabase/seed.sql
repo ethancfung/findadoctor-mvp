@@ -83,11 +83,11 @@ insert into doctors (
 on conflict (id) do nothing;
 
 insert into call_logs (
-  id, clinic_id, called_at, outcome, raw_transcript, classified_status, voicemail, script_arm
+  id, clinic_id, provider_call_id, called_at, outcome, raw_transcript, classified_status, voicemail, script_arm, ivr_encountered, recording_url
 ) values
-('91111111-1111-4111-8111-111111111111', '11111111-1111-4111-8111-111111111111', '2026-06-22T14:30:00Z', 'answered_classified', 'Yes, we are taking new family medicine patients.', 'accepting', false, 'named'),
-('92222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', '2026-06-20T16:10:00Z', 'answered_classified', 'We have a waitlist right now.', 'waitlist', false, 'control'),
-('93333333-3333-4333-8333-333333333333', '33333333-3333-4333-8333-333333333333', '2026-06-18T15:00:00Z', 'answered_classified', 'No, the practice is full.', 'not_accepting', false, 'named')
+('91111111-1111-4111-8111-111111111111', '11111111-1111-4111-8111-111111111111', 'stub-call-1', '2026-06-22T14:30:00Z', 'answered_classified', 'Perfect, so you are taking new patients - thanks so much!', 'accepting', false, 'named_full', false, null),
+('92222222-2222-4222-8222-222222222222', '22222222-2222-4222-8222-222222222222', 'stub-call-2', '2026-06-20T16:10:00Z', 'answered_classified', 'Okay, so there is a waitlist - good to know, thank you!', 'waitlist', false, 'named_soft', false, null),
+('93333333-3333-4333-8333-333333333333', '33333333-3333-4333-8333-333333333333', 'stub-call-3', '2026-06-18T15:00:00Z', 'answered_classified', 'Got it, not taking new patients right now - thanks anyway!', 'not_accepting', false, 'named_full', false, null)
 on conflict (id) do nothing;
 
 insert into user_reports (

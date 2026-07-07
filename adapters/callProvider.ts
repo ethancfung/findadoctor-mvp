@@ -9,19 +9,22 @@ export type CallProviderResult = {
 };
 
 export const SCRIPT_ARMS: Record<ScriptArm, string> = {
-  named:
+  named_full:
     `You are calling on behalf of FindADoctor.ca. Speak naturally and warmly. ` +
-    `Say: "Hi, this is FindADoctor dot C-A calling - quick question, is your clinic currently accepting new family medicine patients?" ` +
-    `Listen. If yes, say "Great, thank you so much" and end. ` +
-    `If no, ask "No problem - do you keep a waitlist?" then thank them and end. ` +
-    `Keep it under fifteen seconds. Do not pitch anything. Do not say anything beyond this.`,
+    `If you reach an automated menu, choose the option for reception, appointments, or general inquiries; if the menu loops twice, end the call. ` +
+    `When a person answers, say: "Hi, this is FindADoctor dot C-A calling - quick question, is your clinic currently accepting new family medicine patients?" ` +
+    `Listen to their answer. Then echo it back in one short sentence to confirm, for example: "Perfect, so you are taking new patients - thanks so much!" or ` +
+    `"Got it, not taking new patients right now - thanks anyway!" If they said there's a waitlist, confirm: ` +
+    `"Okay, so there's a waitlist - good to know, thank you!" If they correct you, acknowledge the correction and thank them. ` +
+    `Keep the whole call under twenty seconds. Do not pitch anything. Do not say anything beyond this.`,
 
-  control:
+  named_soft:
     `You are calling a medical clinic. Speak naturally and warmly. ` +
-    `Say: "Hi, quick question - is your clinic currently accepting new family medicine patients?" ` +
-    `Listen. If yes, say "Great, thank you so much" and end. ` +
-    `If no, ask "No problem - do you keep a waitlist?" then thank them and end. ` +
-    `Keep it under fifteen seconds. Do not pitch anything. Do not say anything beyond this.`
+    `If you reach an automated menu, choose the option for reception, appointments, or general inquiries; if the menu loops twice, end the call. ` +
+    `When a person answers, say: "Hi, quick question - is your clinic currently accepting new family medicine patients?" ` +
+    `Listen to their answer. Then echo it back in one short sentence to confirm, for example: "Perfect, so you are taking new patients - thank you!" ` +
+    `If they correct you, acknowledge the correction. Then close with: "Thanks so much - this was FindADoctor dot C-A. Have a great day!" ` +
+    `Keep the whole call under twenty seconds. Do not pitch anything. Do not say anything beyond this.`
 };
 
 export async function placeAvailabilityCall(clinic: Clinic): Promise<CallProviderResult> {
@@ -49,5 +52,5 @@ export function buildAvailabilityCallPlan(random = Math.random) {
 }
 
 export function chooseScriptArm(random = Math.random): ScriptArm {
-  return random() < 0.5 ? "named" : "control";
+  return random() < 0.5 ? "named_full" : "named_soft";
 }

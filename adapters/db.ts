@@ -130,6 +130,10 @@ export async function getLatestClassifiedCall(clinicId: string): Promise<CallLog
 }
 
 export async function insertUserReport(report: UserReport) {
+  if (hasSupabaseServerConfig && !usesSupabaseServiceRole) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is required for reports.");
+  }
+
   if (!supabaseService) {
     db.userReports.push(report);
     return;
@@ -139,28 +143,6 @@ export async function insertUserReport(report: UserReport) {
   if (error) throw error;
 }
 
-export async function submitUserReportRpc(report: UserReport) {
-  if (!supabaseService) throw new Error("Supabase is not configured");
-
-  const { data, error } = await supabaseService.rpc("submit_user_report", {
-    p_clinic_id: report.clinicId,
-    p_doctor_id: report.doctorId,
-    p_reported_status: report.reportedStatus,
-    p_notes: report.notes ?? "",
-    p_reporter_ip: report.reporterIp
-  });
-
-  if (error) throw error;
-  const row = Array.isArray(data) ? data[0] : data;
-  return {
-    report: {
-      ...report,
-      id: row?.report_id ?? report.id
-    },
-    clinic: mapClinic(row)
-  };
-}
-
 export async function updateClinicStatus(clinicId: string, status: Status, source: StatusSource, updatedAt: string) {
   if (!supabaseService) {
     const clinic = db.clinics.find((item) => item.id === clinicId);
@@ -168,6 +150,7 @@ export async function updateClinicStatus(clinicId: string, status: Status, sourc
     clinic.acceptingStatus = status;
     clinic.statusSource = source;
     clinic.statusUpdatedAt = updatedAt;
+    clinic.consecutiveNoAnswers = 0;
     return clinic;
   }
 
@@ -176,7 +159,8 @@ export async function updateClinicStatus(clinicId: string, status: Status, sourc
     .update({
       accepting_status: status,
       status_source: source,
-      status_updated_at: updatedAt
+      status_updated_at: updatedAt,
+      consecutive_no_answers: 0
     })
     .eq("id", clinicId)
     .select("*")
@@ -252,9 +236,14 @@ export async function getClinicAccuracySummary(clinicId: string) {
 }
 
 export async function listStaleClinics(cutoffIso: string, max = 50): Promise<Clinic[]> {
+  const attemptCutoffIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const weeklyRetryIso = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
   if (!supabaseService) {
     return db.clinics
       .filter((clinic) => !clinic.statusUpdatedAt || new Date(clinic.statusUpdatedAt).getTime() < new Date(cutoffIso).getTime())
+      .filter((clinic) => !clinic.lastCallAttemptAt || new Date(clinic.lastCallAttemptAt).getTime() < new Date(attemptCutoffIso).getTime())
+      .filter((clinic) => (clinic.consecutiveNoAnswers < 3) || !clinic.lastCallAttemptAt || new Date(clinic.lastCallAttemptAt).getTime() < new Date(weeklyRetryIso).getTime())
       .slice(0, max);
   }
 
@@ -262,6 +251,8 @@ export async function listStaleClinics(cutoffIso: string, max = 50): Promise<Cli
     .from("clinics")
     .select("*")
     .or(`status_updated_at.is.null,status_updated_at.lt.${cutoffIso}`)
+    .or(`last_call_attempt_at.is.null,last_call_attempt_at.lt.${attemptCutoffIso}`)
+    .or(`consecutive_no_answers.lt.3,last_call_attempt_at.is.null,last_call_attempt_at.lt.${weeklyRetryIso}`)
     .limit(max);
 
   if (error) throw error;
@@ -276,6 +267,57 @@ export async function insertCallLog(callLog: CallLog) {
 
   const { error } = await supabaseService.from("call_logs").insert(toCallLogRow(callLog));
   if (error) throw error;
+}
+
+export async function markCallAttempt(clinicId: string, attemptedAt: string) {
+  if (!supabaseService) {
+    const clinic = db.clinics.find((item) => item.id === clinicId);
+    if (!clinic) throw new Error("Clinic not found");
+    clinic.lastCallAttemptAt = attemptedAt;
+    return clinic;
+  }
+
+  const { data, error } = await supabaseService
+    .from("clinics")
+    .update({ last_call_attempt_at: attemptedAt })
+    .eq("id", clinicId)
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return mapClinic(data);
+}
+
+export async function incrementNoAnswer(clinicId: string, attemptedAt: string) {
+  const clinic = await getClinic(clinicId);
+  if (!clinic) throw new Error("Clinic not found");
+
+  if (!supabaseService) {
+    clinic.lastCallAttemptAt = attemptedAt;
+    clinic.consecutiveNoAnswers += 1;
+    return clinic;
+  }
+
+  const { data, error } = await supabaseService
+    .from("clinics")
+    .update({
+      last_call_attempt_at: attemptedAt,
+      consecutive_no_answers: clinic.consecutiveNoAnswers + 1
+    })
+    .eq("id", clinicId)
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return mapClinic(data);
+}
+
+export async function getCallLogByProviderCallId(providerCallId: string): Promise<CallLog | null> {
+  if (!supabaseService) return db.callLogs.find((call) => call.providerCallId === providerCallId) ?? null;
+
+  const { data, error } = await supabaseService.from("call_logs").select("*").eq("provider_call_id", providerCallId).single();
+  if (error) return null;
+  return mapCallLog(data);
 }
 
 export async function updateLatestCallLog(input: {
@@ -326,12 +368,98 @@ export async function updateLatestCallLog(input: {
   return mapCallLog(data);
 }
 
+export async function updateCallLogByProviderCallId(input: {
+  providerCallId: string;
+  transcript: string;
+  classifiedStatus: CallLog["classifiedStatus"];
+  voicemail: boolean;
+  outcome: CallLog["outcome"];
+  ivrEncountered: boolean;
+  recordingUrl?: string | null;
+}) {
+  if (!supabaseService) {
+    const call = db.callLogs.find((item) => item.providerCallId === input.providerCallId);
+    if (!call) return null;
+    call.rawTranscript = input.transcript;
+    call.classifiedStatus = input.classifiedStatus;
+    call.voicemail = input.voicemail;
+    call.outcome = input.outcome;
+    call.ivrEncountered = input.ivrEncountered;
+    call.recordingUrl = input.recordingUrl ?? call.recordingUrl ?? null;
+    return call;
+  }
+
+  const { data, error } = await supabaseService
+    .from("call_logs")
+    .update({
+      raw_transcript: input.transcript,
+      classified_status: input.classifiedStatus,
+      voicemail: input.voicemail,
+      outcome: input.outcome,
+      ivr_encountered: input.ivrEncountered,
+      recording_url: input.recordingUrl
+    })
+    .eq("provider_call_id", input.providerCallId)
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return mapCallLog(data);
+}
+
 export async function listCallLogs(): Promise<CallLog[]> {
   if (!supabaseService) return db.callLogs;
 
-  const { data, error } = await supabaseService.from("call_logs").select("*");
+  const { data, error } = await supabaseService.from("call_logs").select("*").order("called_at", { ascending: false });
   if (error) throw error;
   return (data ?? []).map(mapCallLog);
+}
+
+export async function listCallAuditRows(max = 100): Promise<(CallLog & { clinicName: string })[]> {
+  if (!supabaseService) {
+    return db.callLogs
+      .slice()
+      .sort((a, b) => new Date(b.calledAt).getTime() - new Date(a.calledAt).getTime())
+      .slice(0, max)
+      .map((call) => ({ ...call, clinicName: db.clinics.find((clinic) => clinic.id === call.clinicId)?.name ?? "Unknown clinic" }));
+  }
+
+  const { data, error } = await supabaseService
+    .from("call_logs")
+    .select("*, clinics(name)")
+    .order("called_at", { ascending: false })
+    .limit(max);
+
+  if (error) throw error;
+  return (data ?? []).map((row) => ({ ...mapCallLog(row), clinicName: row.clinics?.name ?? "Unknown clinic" }));
+}
+
+export async function getCallLog(id: string): Promise<CallLog | null> {
+  if (!supabaseService) return db.callLogs.find((call) => call.id === id) ?? null;
+
+  const { data, error } = await supabaseService.from("call_logs").select("*").eq("id", id).single();
+  if (error) return null;
+  return mapCallLog(data);
+}
+
+export async function updateCallLogClassification(id: string, classifiedStatus: CallLog["classifiedStatus"], outcome: CallLog["outcome"]) {
+  if (!supabaseService) {
+    const call = db.callLogs.find((item) => item.id === id);
+    if (!call) throw new Error("Call log not found");
+    call.classifiedStatus = classifiedStatus;
+    call.outcome = outcome;
+    return call;
+  }
+
+  const { data, error } = await supabaseService
+    .from("call_logs")
+    .update({ classified_status: classifiedStatus, outcome })
+    .eq("id", id)
+    .select("*")
+    .single();
+
+  if (error) throw error;
+  return mapCallLog(data);
 }
 
 function mapClinic(row: Record<string, any>): Clinic {
@@ -348,6 +476,8 @@ function mapClinic(row: Record<string, any>): Clinic {
     acceptingStatus: row.accepting_status,
     statusUpdatedAt: row.status_updated_at ?? new Date().toISOString(),
     statusSource: row.status_source ?? "ai_call",
+    lastCallAttemptAt: row.last_call_attempt_at ?? null,
+    consecutiveNoAnswers: row.consecutive_no_answers ?? 0,
     hours: row.hours ?? {},
     pageViews: row.page_views ?? 0,
     callClicks: row.call_clicks ?? 0,
@@ -387,12 +517,15 @@ function mapCallLog(row: Record<string, any>): CallLog {
   return {
     id: row.id,
     clinicId: row.clinic_id,
+    providerCallId: row.provider_call_id ?? null,
     calledAt: row.called_at ?? new Date().toISOString(),
     outcome: row.outcome ?? "pending",
     rawTranscript: row.raw_transcript ?? undefined,
     classifiedStatus: row.classified_status ?? undefined,
     voicemail: Boolean(row.voicemail),
-    scriptArm: row.script_arm ?? undefined
+    scriptArm: row.script_arm ?? undefined,
+    ivrEncountered: Boolean(row.ivr_encountered),
+    recordingUrl: row.recording_url ?? null
   };
 }
 
@@ -413,12 +546,15 @@ function toCallLogRow(callLog: CallLog) {
   return {
     id: callLog.id,
     clinic_id: callLog.clinicId,
+    provider_call_id: callLog.providerCallId,
     called_at: callLog.calledAt,
     outcome: callLog.outcome,
     raw_transcript: callLog.rawTranscript,
     classified_status: callLog.classifiedStatus,
     voicemail: callLog.voicemail,
-    script_arm: callLog.scriptArm
+    script_arm: callLog.scriptArm,
+    ivr_encountered: callLog.ivrEncountered,
+    recording_url: callLog.recordingUrl
   };
 }
 

@@ -12,7 +12,7 @@ This app is ready to deploy to Vercel with Supabase as the database. The call cr
    - anon public key
    - service role key
 
-The schema enables RLS. Public users can read clinics/doctors and insert reports only. Service-role writes are required for clinic status, call logs, and counters.
+The schema enables RLS. Public users can read clinics/doctors only. User reports, clinic status changes, call logs, and counters are written through the server with the Supabase service role key.
 
 ## Vercel
 
@@ -22,6 +22,9 @@ The schema enables RLS. Public users can read clinics/doctors and insert reports
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY`
+   - `ADMIN_USERNAME`
+   - `ADMIN_PASSWORD`
+   - `CALL_STALENESS_HOURS` set to `72`
    - `NEXT_PUBLIC_POSTHOG_KEY`
    - `NEXT_PUBLIC_URL`
 4. Leave these blank until the integrations are ready:
@@ -30,6 +33,8 @@ The schema enables RLS. Public users can read clinics/doctors and insert reports
 5. Deploy.
 
 Do not add `vercel.json` cron entries until the Bland API is ready and the calling script A/B test has been confirmed.
+
+The admin call audit is at `/admin/calls`. It is protected by browser basic auth using `ADMIN_USERNAME` and `ADMIN_PASSWORD`.
 
 Maps use MapLibre GL JS with OpenFreeMap tiles, so no Mapbox token is needed for the MVP.
 
@@ -41,6 +46,9 @@ vercel
 vercel env add NEXT_PUBLIC_SUPABASE_URL production
 vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
 vercel env add SUPABASE_SERVICE_ROLE_KEY production
+vercel env add ADMIN_USERNAME production
+vercel env add ADMIN_PASSWORD production
+vercel env add CALL_STALENESS_HOURS production
 vercel --prod
 ```
 

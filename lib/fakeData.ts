@@ -36,6 +36,8 @@ export const clinics: Clinic[] = [
     acceptingStatus: "accepting",
     statusUpdatedAt: "2026-06-22T14:30:00.000Z",
     statusSource: "ai_call",
+    lastCallAttemptAt: "2026-06-22T14:30:00.000Z",
+    consecutiveNoAnswers: 0,
     hours: weekdayHours,
     pageViews: 124,
     callClicks: 18,
@@ -54,6 +56,8 @@ export const clinics: Clinic[] = [
     acceptingStatus: "waitlist",
     statusUpdatedAt: "2026-06-20T16:10:00.000Z",
     statusSource: "user_report",
+    lastCallAttemptAt: "2026-06-20T16:10:00.000Z",
+    consecutiveNoAnswers: 0,
     hours: compactHours,
     pageViews: 98,
     callClicks: 12,
@@ -72,6 +76,8 @@ export const clinics: Clinic[] = [
     acceptingStatus: "not_accepting",
     statusUpdatedAt: "2026-06-18T15:00:00.000Z",
     statusSource: "ai_call",
+    lastCallAttemptAt: "2026-06-18T15:00:00.000Z",
+    consecutiveNoAnswers: 0,
     hours: weekdayHours,
     pageViews: 77,
     callClicks: 4,
@@ -90,6 +96,8 @@ export const clinics: Clinic[] = [
     acceptingStatus: "accepting",
     statusUpdatedAt: "2026-06-23T13:45:00.000Z",
     statusSource: "self_reported",
+    lastCallAttemptAt: "2026-06-23T13:45:00.000Z",
+    consecutiveNoAnswers: 0,
     hours: compactHours,
     pageViews: 141,
     callClicks: 21,
@@ -108,6 +116,8 @@ export const clinics: Clinic[] = [
     acceptingStatus: "waitlist",
     statusUpdatedAt: "2026-06-19T12:15:00.000Z",
     statusSource: "ai_call",
+    lastCallAttemptAt: "2026-06-19T12:15:00.000Z",
+    consecutiveNoAnswers: 0,
     hours: weekdayHours,
     pageViews: 64,
     callClicks: 7,
@@ -126,6 +136,8 @@ export const clinics: Clinic[] = [
     acceptingStatus: "not_accepting",
     statusUpdatedAt: "2026-06-16T18:00:00.000Z",
     statusSource: "ai_call",
+    lastCallAttemptAt: "2026-06-16T18:00:00.000Z",
+    consecutiveNoAnswers: 1,
     hours: compactHours,
     pageViews: 52,
     callClicks: 3,
@@ -144,9 +156,9 @@ export const doctors: Doctor[] = [
 ];
 
 export const callLogs: CallLog[] = [
-  { id: "call-1", clinicId: "clinic-yonge-sheppard", calledAt: "2026-06-22T14:30:00.000Z", outcome: "answered_classified", rawTranscript: "Yes, we are taking new family medicine patients.", classifiedStatus: "accepting", voicemail: false, scriptArm: "named" },
-  { id: "call-2", clinicId: "clinic-bayview-wellness", calledAt: "2026-06-20T16:10:00.000Z", outcome: "answered_classified", rawTranscript: "We have a waitlist right now.", classifiedStatus: "waitlist", voicemail: false, scriptArm: "control" },
-  { id: "call-3", clinicId: "clinic-don-mills", calledAt: "2026-06-18T15:00:00.000Z", outcome: "answered_classified", rawTranscript: "No, the practice is full.", classifiedStatus: "not_accepting", voicemail: false, scriptArm: "named" }
+  { id: "call-1", clinicId: "clinic-yonge-sheppard", providerCallId: "stub-call-1", calledAt: "2026-06-22T14:30:00.000Z", outcome: "answered_classified", rawTranscript: "Perfect, so you are taking new patients - thanks so much!", classifiedStatus: "accepting", voicemail: false, scriptArm: "named_full", ivrEncountered: false, recordingUrl: null },
+  { id: "call-2", clinicId: "clinic-bayview-wellness", providerCallId: "stub-call-2", calledAt: "2026-06-20T16:10:00.000Z", outcome: "answered_classified", rawTranscript: "Okay, so there's a waitlist - good to know, thank you!", classifiedStatus: "waitlist", voicemail: false, scriptArm: "named_soft", ivrEncountered: false, recordingUrl: null },
+  { id: "call-3", clinicId: "clinic-don-mills", providerCallId: "stub-call-3", calledAt: "2026-06-18T15:00:00.000Z", outcome: "answered_classified", rawTranscript: "Got it, not taking new patients right now - thanks anyway!", classifiedStatus: "not_accepting", voicemail: false, scriptArm: "named_full", ivrEncountered: false, recordingUrl: null }
 ];
 
 export const userReports: UserReport[] = [

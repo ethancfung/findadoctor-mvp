@@ -1,4 +1,4 @@
-import { db, getClinic, getUserReports, insertUserReport, submitUserReportRpc, updateClinicStatus, usesSupabaseServiceRole, hasSupabaseServerConfig } from "@/adapters/db";
+import { db, getClinic, getUserReports, insertUserReport, updateClinicStatus } from "@/adapters/db";
 import type { Status, UserReport } from "@/lib/types";
 
 export type ReportInput = {
@@ -58,10 +58,6 @@ export async function submitReport(input: ReportInput) {
     notes: input.notes,
     reporterIp: input.reporterIp
   };
-
-  if (hasSupabaseServerConfig && !usesSupabaseServiceRole) {
-    return submitUserReportRpc(report);
-  }
 
   await insertUserReport(report);
   const clinicReports = await getUserReports(input.clinicId);
